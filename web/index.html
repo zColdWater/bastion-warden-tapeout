@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bastion Warden - Verifiable audits and agent guardrails for TapeOut circuits on X Layer</title>
+  <meta name="description" content="ShipBastion x TapeOut: audit any TapeOut circuit on X Layer (chainId 196) bit-for-bit against TAP-02, attest it on-chain, and let audited circuits decide what AI agents may do.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7L16 2Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 13h4v6h4v-6h4" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+      <div>
+        <h1>Bastion Warden</h1>
+        <p class="sub">ShipBastion audit intelligence for TapeOut circuits on X Layer</p>
+      </div>
+    </div>
+    <div class="net">
+      <span class="dot" id="netDot"></span>
+      <span id="netLabel">connecting to X Layer (196)</span>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" class="tab active" data-tab="audit">Circuit Auditor</button>
+    <button role="tab" class="tab" data-tab="policy">Policy Studio</button>
+    <button role="tab" class="tab" data-tab="guard">Agent Guard</button>
+    <button role="tab" class="tab" data-tab="protocol">Protocol Integrity</button>
+    <button role="tab" class="tab" data-tab="explore">Processors</button>
+  </nav>
+
+  <main>
+    <!-- Circuit Auditor -->
+    <section class="panel active" id="tab-audit">
+      <div class="intro">
+        <h2>Audit any TapeOut circuit on X Layer</h2>
+        <p>Reads the netlist from the processor contract, checks TAP-02 well-formedness, REF closure, cost, dead pins and constant outputs, then replays inputs through the on-chain <code>eval</code>/<code>step</code> and compares every bit with the TAP-02 reference semantics. The result is a deterministic report whose SHA-256 is attested on-chain by <code>BastionRegistry</code>.</p>
+      </div>
+      <form class="row" id="auditForm">
+        <label>Processor contract<input id="aCpu" required pattern="^0x[0-9a-fA-F]{40}$" value="0x839bdd6fa7a66416a609a735e11de5411b98574e" spellcheck="false"></label>
+        <label class="narrow">Circuit ID<input id="aId" type="number" min="1" value="1" required></label>
+        <label class="narrow">Random vectors<input id="aSamples" type="number" min="1" max="256" value="16"></label>
+        <button class="primary" type="submit" id="aRun">Run audit</button>
+      </form>
+      <div class="presets" id="presets"></div>
+      <div id="auditOut" class="out"></div>
+    </section>
+
+    <!-- Policy Studio -->
+    <section class="panel" id="tab-policy">
+      <div class="intro">
+        <h2>Compile a policy into a TapeOut circuit</h2>
+        <p>Write boolean rules with <code>!</code> <code>&amp;</code> <code>|</code> <code>^</code>. The compiler emits a TAP-02 NAND netlist (outputs placed in the final signals), proves it against the spec over the full truth table, and prints the exact <code>tapeout(bytes,uint32,uint32)</code> call. Nothing is broadcast.</p>
+      </div>
+      <div class="grid2">
+        <div>
+          <label>Inputs (comma separated, bit 0 first)<input id="pInputs" spellcheck="false"></label>
+          <label>Outputs (one per line: NAME = expression)<textarea id="pOutputs" rows="6" spellcheck="false"></textarea></label>
+          <div class="row tight">
+            <button class="primary" id="pCompile">Compile and verify</button>
+            <button id="pReset">Reset to ShipBastion guard policy</button>
+          </div>
+        </div>
+        <div id="policyOut" class="out"></div>
+      </div>
+    </section>
+
+    <!-- Agent Guard -->
+    <section class="panel" id="tab-guard">
+      <div class="intro">
+        <h2>Agent guardrail, decided by a circuit</h2>
+        <p><code>BastionGuard</code> is a smart account for an AI agent. For every call it computes 8 facts, packs them LSB-first and calls the audited TapeOut policy circuit. Output bit 0 executes the call, bit 1 escalates to a human. If the circuit's netlist or the TapeOut implementation changes after the audit, the guard refuses to act.</p>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <h3>Proposed agent action</h3>
+          <label>Value (OKB)<input id="gValue" type="number" step="0.01" min="0" value="0.01"></label>
+          <label>Spent today (OKB)<input id="gSpent" type="number" step="0.01" min="0" value="0"></label>
+          <div class="row tight">
+            <label class="narrow">Per-tx cap<input id="gTxCap" type="number" step="0.01" value="0.05"></label>
+            <label class="narrow">Daily cap<input id="gDayCap" type="number" step="0.01" value="0.2"></label>
+            <label class="narrow">High value at<input id="gHigh" type="number" step="0.01" value="0.02"></label>
+          </div>
+          <div class="checks">
+            <label class="check"><input type="checkbox" id="gAllow" checked> Target on allowlist</label>
+            <label class="check"><input type="checkbox" id="gAudited" checked> Target has passing ShipBastion attestation</label>
+            <label class="check"><input type="checkbox" id="gSel" checked> Function selector allowed</label>
+            <label class="check"><input type="checkbox" id="gCosign"> Human co-signed this action</label>
+            <label class="check"><input type="checkbox" id="gPaused"> Guard paused</label>
+          </div>
+          <label>Evaluate with
+            <select id="gMode">
+              <option value="local">Compiled ShipBastion policy (local TAP-02 evaluator)</option>
+              <option value="chain">Deployed policy circuit on X Layer (eth_call eval)</option>
+            </select>
+          </label>
+          <div class="row tight" id="gChainRow" hidden>
+            <label>Policy processor<input id="gCpu" spellcheck="false" placeholder="0x..."></label>
+            <label class="narrow">Circuit ID<input id="gId" type="number" min="1"></label>
+          </div>
+        </div>
+        <div class="card" id="guardOut"></div>
+      </div>
+    </section>
+
+    <!-- Protocol Integrity -->
+    <section class="panel" id="tab-protocol">
+      <div class="intro">
+        <h2>TapeOut deployment integrity on X Layer</h2>
+        <p>Compares the live factory, beacon and processor code with the values published in TAP-10. Upgrades change what every circuit means, so ShipBastion attestations are bound to the netlist hash and beacon implementation and re-checked on-chain at use time.</p>
+      </div>
+      <button class="primary" id="prRun">Check now</button>
+      <div id="protocolOut" class="out"></div>
+    </section>
+
+    <!-- Processors -->
+    <section class="panel" id="tab-explore">
+      <div class="intro">
+        <h2>Processor contracts registered on X Layer</h2>
+        <p>Read straight from the processor factory (<code>cpuCount</code>, <code>cpuAt</code>). Click a row to audit its first circuit.</p>
+      </div>
+      <form class="row" id="exForm">
+        <label class="narrow">From index<input id="exFrom" type="number" min="0" value="0"></label>
+        <label class="narrow">Count<input id="exCount" type="number" min="1" max="50" value="12"></label>
+        <button class="primary" type="submit">Load</button>
+      </form>
+      <div id="exploreOut" class="out"></div>
+    </section>
+  </main>
+
+  <footer>
+    <span>Read-only: this page only issues eth_call / eth_getStorageAt / eth_getCode to X Layer RPC. Source: MIT. TAP-02 vectors: TapeOutProtocol/TAPs (CC0 / MIT).</span>
+  </footer>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+{
+  "netlistHex": "0x000000020000030000000a00000a0000000400000b0000000c00000c0000000700000d0000000e00000e0000000800000f00000010000010000000090000090000001100001200000013000013000000060000060000001500001500000005000005000000160000170000001400001800000019000019000000060000140000001b00001b0000001700001c0000001d00001d0000001a00001a0000001e00001e0000001f00001f00000020000020",
+  "nIn": 8,
+  "nOut": 2,
+  "gates": 25,
+  "inputs": [
+    "allowlisted",
+    "withinTxCap",
+    "withinDailyCap",
+    "cosigned",
+    "highValue",
+    "targetAudited",
+    "selectorAllowed",
+    "paused"
+  ],
+  "outputs": [
+    {
+      "name": "ALLOW",
+      "expr": "allowlisted & withinTxCap & withinDailyCap & targetAudited & selectorAllowed & !paused & (!highValue | cosigned)"
+    },
+    {
+      "name": "ESCALATE",
+      "expr": "allowlisted & withinTxCap & withinDailyCap & targetAudited & selectorAllowed & !paused & highValue & !cosigned"
+    }
+  ],
+  "netlistSha256": "0x1ca7effef275a5cef1876d9536e01c8ffb5d7d85f319b12508e999c48b5ef4fb",
+  "conformance": {
+    "cases": 256,
+    "mismatches": []
+  },
+  "tapeout": {
+    "note": "Run manually from the circuit owner wallet. Requires msg.value == TAPEOUT_FEE of the chosen processor and enough NAND transistor tokens for the gate count. This tool never broadcasts.",
+    "castCommand": "cast send <PROCESSOR> \"tapeout(bytes,uint32,uint32)\" 0x000000020000030000000a00000a0000000400000b0000000c00000c0000000700000d0000000e00000e0000000800000f00000010000010000000090000090000001100001200000013000013000000060000060000001500001500000005000005000000160000170000001400001800000019000019000000060000140000001b00001b0000001700001c0000001d00001d0000001a00001a0000001e00001e0000001f00001f00000020000020 8 2 --value <TAPEOUT_FEE> --rpc-url https://rpc.xlayer.tech"
+  }
+}

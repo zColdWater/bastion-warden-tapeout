@@ -1,0 +1,31 @@
+{
+  "chainId": 196,
+  "block": 77219924,
+  "processors": 461,
+  "factory": "0x1f09DAeFA827f02CBb40967cc91b259763760761",
+  "factoryOwner": "0xb3d85b42a045c1a88d800cad0f55d2566a4d3138",
+  "factoryImplementation": "0x336e9f0f4c3fee7c8c803377e4dea00293f4ae2a",
+  "beaconImplementation": "0x977f217887e085d298cb3819cdad5a0ee35f29b2",
+  "checks": [
+    {
+      "id": "chain",
+      "ok": true,
+      "detail": "chainId 196"
+    },
+    {
+      "id": "factory-sealed",
+      "ok": false,
+      "detail": "not sealed: implementation can still be upgraded by the owner"
+    },
+    {
+      "id": "factory-impl-published",
+      "ok": false,
+      "detail": "slot 0x336e9f0f4c3fee7c8c803377e4dea00293f4ae2a vs TAP-10 0x74956236Ab64eD143933040B4137E8A352e4d17b"
+    },
+    {
+      "id": "beacon-impl-published",
+      "ok": true,
+      "detail": "beacon 0x977f217887e085d298cb3819cdad5a0ee35f29b2 vs TAP-10 0x977f217887E085D298Cb3819cDAD5A0ee35F29B2"
+    }
+  ]
+}

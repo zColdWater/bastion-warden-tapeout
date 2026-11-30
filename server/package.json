@@ -1,0 +1,22 @@
+{
+  "name": "bastion-warden-server",
+  "version": "1.0.0",
+  "description": "ShipBastion x TapeOut: TAP-02 circuit auditor, policy compiler, MCP server and HTTP API for X Layer (chainId 196). Read-only.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "bin": {
+    "bastion-warden-mcp": "src/mcp.js"
+  },
+  "scripts": {
+    "test": "node --test",
+    "start": "node src/http.js",
+    "mcp": "node src/mcp.js",
+    "compile-policy": "node src/cli.js compile",
+    "audit": "node src/cli.js audit",
+    "build:web": "rm -rf ../web/core && mkdir -p ../web/core && cp src/tap02.js src/xlayer.js src/hash.js src/compiler.js src/audit.js src/guard.js src/tools.js ../web/core/",
+    "check:web": "node scripts/check-web.mjs"
+  }
+}

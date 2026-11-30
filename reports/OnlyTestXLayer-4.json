@@ -1,0 +1,99 @@
+{
+  "format": "shipbastion-tapeout-audit/1",
+  "target": {
+    "chainId": 196,
+    "processor": "0x839bdd6fa7a66416a609a735e11de5411b98574e",
+    "circuitId": "4"
+  },
+  "verdict": "PASS",
+  "riskScore": 3,
+  "circuitScore": 97,
+  "protocolScore": 72,
+  "facts": {
+    "block": 77219936,
+    "registeredProcessor": true,
+    "factorySealed": false,
+    "factoryImplementation": "0x336e9f0f4c3fee7c8c803377e4dea00293f4ae2a",
+    "beaconImplementation": "0x977f217887e085d298cb3819cdad5a0ee35f29b2",
+    "processorCodeHash": "0x57aa306fd0be97087da3534e03398f5ff4efd533b5be4e45a405ce86fa6717d5",
+    "processorName": "OnlyTestXLayer",
+    "tapeoutFeeWei": "1300000000000000",
+    "circuitOwner": "0xa2e4592ebbd0a08cf49dc306358b064587ab3362",
+    "circuitInfo": {
+      "nIn": 0,
+      "nOut": 1,
+      "nState": 2,
+      "gateCount": 10
+    },
+    "netlistBytes": 31,
+    "netlistSha256": "0x0d6225ff61bc8e990c757c9152a136ab580b5630c39317f81b9e05edce8070ad",
+    "netlistKeccak256": "0xbf6062b32a57e0683ae506e44b41218ff126607f586adbe1003035eed0c0bec8",
+    "structure": {
+      "nand": 0,
+      "latch": 0,
+      "ref": 1,
+      "depth": 1,
+      "gateCount": 10,
+      "nState": 2,
+      "deadInputs": []
+    },
+    "refClosure": [
+      {
+        "processor": "0xf044d395c91e77459e6b2155015e14f0dd9b349f",
+        "circuitId": "102",
+        "gateCount": 10
+      }
+    ],
+    "estimatedEvalGas": 23170,
+    "differential": {
+      "method": "step",
+      "vectors": 16,
+      "exhaustive": false,
+      "agree": 16,
+      "seed": 196
+    }
+  },
+  "findings": [
+    {
+      "layer": "protocol",
+      "severity": "high",
+      "id": "P-UNSEALED",
+      "title": "Processor factory is not sealed",
+      "detail": "Processors are beacon proxies and the factory owner can still upgrade the circuit implementation, so stored netlists and their evaluation may change after tape-out (TAP-02 Open question 1). Mitigation: bind attestations to the netlist hash and beacon implementation and re-check them at use time (BastionRegistry.isCleared does this on-chain)."
+    },
+    {
+      "layer": "protocol",
+      "severity": "medium",
+      "id": "P-FACTORY-UPGRADED",
+      "title": "Factory implementation differs from the published TAP-10 value",
+      "detail": "ERC-1967 slot holds 0x336e9f0f4c3fee7c8c803377e4dea00293f4ae2a; TAP-10 Deployments lists 0x74956236Ab64eD143933040B4137E8A352e4d17b. The factory has been upgraded since publication; clients that pin the TAP-10 value would fail closed."
+    },
+    {
+      "layer": "circuit",
+      "severity": "low",
+      "id": "C-REF",
+      "title": "Circuit depends on referenced sub-circuits",
+      "detail": "1 REF element(s), closure of 1 circuit(s), 1 on other processors. Meaning depends on those circuits (TAP-02 Security Considerations)."
+    },
+    {
+      "layer": "circuit",
+      "severity": "info",
+      "id": "C-SEQUENTIAL",
+      "title": "Sequential circuit (has LATCH state)",
+      "detail": "nState = 2. eval reverts with \"has latch: use step\"; consumers must call step with explicit state or beat."
+    }
+  ],
+  "seed": 196,
+  "reportHash": "0x58ded13462d5110235d865692fb7621571a6b9f505e7254dd567eb9ed4112be9",
+  "elapsedMs": 18299,
+  "attestation": {
+    "contract": "BastionRegistry.attestCircuit(cpu, id, verdict, riskScore, reportHash, uri)",
+    "args": [
+      "0x839bdd6fa7a66416a609a735e11de5411b98574e",
+      4,
+      1,
+      3,
+      "0x58ded13462d5110235d865692fb7621571a6b9f505e7254dd567eb9ed4112be9"
+    ]
+  }
+}

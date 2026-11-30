@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "bastion-warden": {
+      "command": "node",
+      "args": ["./server/src/mcp.js"]
+    }
+  }
+}
