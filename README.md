@@ -16,6 +16,30 @@ Agents get all of this as **MCP tools**. People get it as a **web app** that tal
 
 ---
 
+## Live on X Layer mainnet (chainId 196)
+
+| Item | Value |
+|---|---|
+| Web app | https://warden.shipbastion.com (deep link to our circuit: https://warden.shipbastion.com/?cpu=0x244fa5b479096a8f3493b3dbb9122b7db18d15c8&id=6) |
+| Processor | #215 "ICAT-Flame Chip" [`0x244fa5b479096a8f3493b3dbb9122b7db18d15c8`](https://web3.okx.com/explorer/x-layer/address/0x244fa5b479096a8f3493b3dbb9122b7db18d15c8) (Transistors `0xafb261d2b3b1e443a6ee127d9c31fba6d15440c5`) |
+| **Policy circuit ID** | **6** (8 in, 2 out, 0 LATCH, 25 NAND; `sha256(netlist) = 0x1ca7effe…ef4fb`, equal to `reports/shipbastion-guard-policy.json`) |
+| On-chain truth table | all 256 input rows of `eval(6, x)` match the policy formula (checked through X Layer RPC) |
+| BastionRegistry | [`0x7F4f2f31e088F4cDBfA78e57d09baE73c5E8e420`](https://web3.okx.com/explorer/x-layer/address/0x7F4f2f31e088F4cDBfA78e57d09baE73c5E8e420) (Sourcify exact match) |
+| BastionGuard | [`0x8646e4eDe13C95D0425B4Eea84D6F4F0f06f6ecd`](https://web3.okx.com/explorer/x-layer/address/0x8646e4eDe13C95D0425B4Eea84D6F4F0f06f6ecd) (Sourcify exact match), policy = processor #215 / circuit 6 |
+| Circuit audit | `reports/policy-circuit-6.json`: verdict PASS, risk 0, reportHash `0x73809fa669a9570e1e0353dc940cabcc87555d0c2bb258f2832087ebe04fc166`; `circuitStatus = CLEARED` |
+| Registry ownership | two-step transfer to the ShipBastion treasury `0x4Ac77B91D00E4E7707868FfAbeF8a544637FE6b0` started (pending `acceptOwnership`) |
+
+| Step | Transaction |
+|---|---|
+| `mint(0, 25)` NAND on processor #215 | [`0xdd493dcb…8954`](https://web3.okx.com/explorer/x-layer/tx/0xdd493dcbf756cff13b90280f4d8ea2319ead78424d07985699846b4e45458954) |
+| `tapeout(netlist, 8, 2)` -> circuit 6 | [`0xd8c66f06…cbbb`](https://web3.okx.com/explorer/x-layer/tx/0xd8c66f06dc30a3bf56921575d509301dc947ce9341178472c641fe088209cbbb) |
+| Deploy BastionRegistry | [`0x00dac83e…8d01`](https://web3.okx.com/explorer/x-layer/tx/0x00dac83ecf8936ab0584c5fc37217437fb3740e95e2cf11720afbcd298148d01) |
+| `attestCircuit(#215, 6, PASS, 0, …)` | [`0x9a94c1ec…8a7f`](https://web3.okx.com/explorer/x-layer/tx/0x9a94c1ec0769ab77e163472d91c81ecd5f76d3d2af86b7ca92c213f602878a7f) |
+| Deploy BastionGuard | [`0x089b670c…3495`](https://web3.okx.com/explorer/x-layer/tx/0x089b670c5073b2cb9c80a2b04a1262fb39ee90148a0ae55d9200beb28a673495) |
+| `attestContract(processor #215)` | [`0x0fa6dc3d…3d8b`](https://web3.okx.com/explorer/x-layer/tx/0x0fa6dc3d682348fb4960bc078518ea5f80caf42bb036bc39e5dbdc8098ee3d8b) |
+| **Guarded `execute`** (agent calls `eval(6, 0x67)` through the guard; `Decision` inputs `0x67` -> outputs `0x01` ALLOW) | [`0x34d851d7…e8e3`](https://web3.okx.com/explorer/x-layer/tx/0x34d851d7a683088051403398fc9479f5ceeb1ec0553711341fa6a197ce0ea8e3) |
+| Registry `transferOwnership(treasury)` | [`0xade59bd5…02ae`](https://web3.okx.com/explorer/x-layer/tx/0xade59bd5a100a1388375ca822c1671985aa41695b6c0f05ed876ba402de402ae) |
+
 ## Architecture
 
 ```
@@ -144,7 +168,7 @@ Nothing in this repository broadcasts by itself. The steps below are run by the 
    `OWNER=<owner> AUDITOR=<auditor> forge script script/Deploy.s.sol --rpc-url xlayer --broadcast --private-key $DEPLOYER_KEY`
 3. **Tape out the policy circuit** on a processor you own (or create one through the factory, for example via tapeout.net). This needs `msg.value == TAPEOUT_FEE` (0.0013 OKB on the processors read) and 25 NAND transistor tokens:
    `cast send <PROCESSOR> "tapeout(bytes,uint32,uint32)" <netlistHex from reports/shipbastion-guard-policy.json> 8 2 --value 1300000000000000 --rpc-url https://rpc.xlayer.tech --private-key $KEY`
-   Read the new id with `nextId() - 1`.
+   Read the new id from the `Transfer` event of the tapeout receipt (most reliable). `nextId()` returns the id of the most recently minted circuit, so right after your tapeout it equals your id; **do not subtract 1**.
 4. **Audit and attest it:**
    `node server/src/cli.js audit <PROCESSOR> <ID> --spec shipbastion-agent-guard-v1 --out reports/policy.json`, then
    `cast send <REGISTRY> "attestCircuit(address,uint256,uint8,uint8,bytes32,string)" <PROCESSOR> <ID> 1 <riskScore> <reportHash> "<report URL>"`

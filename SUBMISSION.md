@@ -29,8 +29,8 @@
 - Processor contracts (any of the 461): `circuitInfo`, `netlist`, `eval`, `step`, `nextId`, `TAPEOUT_FEE`, `ownerOf`, `name`
 - TAP-02 netlist format and semantics (NAND, LATCH, REF; LSB-first packing), TAP-10 deployments
 - Circuits audited live: `0x839bdD6fa7A66416A609A735e11DE5411B98574e` #1 and #4, `0xc87e52ee14a51b6ec9ddcb23a9c0aaf498515123` #3, and REF target `0xf044d395c91e77459e6b2155015e14f0dd9b349f` #102
-- **Our circuit:** ShipBastion agent-guard policy, 8 inputs, 2 outputs, 25 NAND. Processor `<FILL AFTER TAPEOUT>`, circuit ID `<FILL>`
-- **Our contracts:** BastionRegistry `<FILL AFTER DEPLOY>`, BastionGuard `<FILL>`
+- **Our circuit:** ShipBastion agent-guard policy, 8 inputs, 2 outputs, 25 NAND. Processor #215 `0x244fa5b479096a8f3493b3dbb9122b7db18d15c8`, **circuit ID 6** (tapeout tx `0xd8c66f06dc30a3bf56921575d509301dc947ce9341178472c641fe088209cbbb`; all 256 `eval` rows verified on-chain)
+- **Our contracts:** BastionRegistry `0x7F4f2f31e088F4cDBfA78e57d09baE73c5E8e420`, BastionGuard `0x8646e4eDe13C95D0425B4Eea84D6F4F0f06f6ecd` (both Sourcify-verified). Real guarded `execute`: `0x34d851d7a683088051403398fc9479f5ceeb1ec0553711341fa6a197ce0ea8e3` (inputs `0x67` -> ALLOW)
 
 **Target users and how to reach them:**
 1. TapeOut circuit authors and component sellers. A "ShipBastion verified" badge and on-chain attestation make their circuits safe to REF and to sell. Reach: TapeOut / FabX / DeWEB community and the awesome-tapeout list.
@@ -47,7 +47,7 @@
 
 **New development during the event:** All code in this repository was written during the event window.
 
-**Access link:** `<FILL: hosted web/ URL>`. Repo: `<FILL: GitHub URL>`. Demo video: `<FILL>`
+**Access link:** https://warden.shipbastion.com (our circuit: https://warden.shipbastion.com/?cpu=0x244fa5b479096a8f3493b3dbb9122b7db18d15c8&id=6). Repo: https://github.com/zColdWater/bastion-warden-tapeout. Demo video: `<FILL>`
 
 ## Judging-criteria alignment
 
@@ -69,12 +69,12 @@
 
 ## Pre-submission checklist (before Dec 7, 23:59 UTC)
 
-- [ ] Push the repository to public GitHub
-- [ ] Host `web/` (run `cd server && npm run build:web`, then deploy the `web/` folder to any static host; RPC CORS is open)
-- [ ] Deploy BastionRegistry on X Layer 196 (README, Deployment steps 1-2)
-- [ ] Tape out the policy circuit (step 3: 0.0013 OKB fee and 25 NAND transistor tokens), then record the processor and circuit ID
-- [ ] Audit and attest the policy circuit (step 4), and deploy BastionGuard (step 5)
-- [ ] Do one real guarded `execute` on mainnet for the demo, and record the tx hash
+- [x] Push the repository to public GitHub
+- [x] Host `web/` (live at https://warden.shipbastion.com) (run `cd server && npm run build:web`, then deploy the `web/` folder to any static host; RPC CORS is open)
+- [x] Deploy BastionRegistry on X Layer 196 (README, Deployment steps 1-2)
+- [x] Tape out the policy circuit (processor #215, circuit 6) (step 3: 0.0013 OKB fee and 25 NAND transistor tokens), then record the processor and circuit ID
+- [x] Audit and attest the policy circuit (step 4), and deploy BastionGuard (step 5)
+- [x] Do one real guarded `execute` on mainnet for the demo, and record the tx hash
 - [ ] Record the 3-minute demo video
 - [ ] Fill in the `<FILL>` fields above and submit https://forms.gle/EoDNbxQ65dev1wFd9
 - [ ] Post in the TapeOut / X Layer Telegram and tag @XLayerOfficial and @TapeOutWorld

@@ -37,8 +37,9 @@ export async function listProcessors(client, { from = 0, count = 10 } = {}) {
   const rows = [];
   for (let i = from; i < end; i++) {
     const cpu = await client.cpuAt(i);
-    const [name, next] = await Promise.all([client.processorName(cpu), client.nextId(cpu).catch(() => 1)]);
-    rows.push({ index: i, processor: cpu, name, circuits: Math.max(0, next - 1) });
+    const [name, next] = await Promise.all([client.processorName(cpu), client.nextId(cpu).catch(() => 0)]);
+    // nextId() returns the id of the most recently minted circuit (ids start at 1), i.e. the circuit count.
+    rows.push({ index: i, processor: cpu, name, circuits: Math.max(0, next) });
   }
   return { total, from, rows };
 }
