@@ -22,6 +22,75 @@
     </div>
   </header>
 
+  <section class="proof" aria-label="Live on X Layer mainnet: verified deployments">
+    <div class="proof-head">
+      <span class="live-pill"><span class="dot" id="proofDot"></span>Live on X Layer mainnet</span>
+      <span class="muted" id="proofMeta">chainId 196 - every badge below is re-verified from X Layer RPC in your browser</span>
+    </div>
+    <div class="proof-grid">
+      <a class="pb" id="pbPolicy" href="?cpu=0x244fa5b479096a8f3493b3dbb9122b7db18d15c8&amp;id=6" title="Run the live audit of our policy circuit">
+        <span class="pb-k"><span class="dot" data-dot></span>Policy circuit - 25 NAND</span>
+        <b>#215 / circuit 6</b>
+        <span class="pb-d">256/256 eval() exhaustive</span>
+        <span class="pb-s" data-status>checking circuitStatus...</span>
+      </a>
+      <a class="pb" id="pbBreaker" href="?cpu=0x244fa5b479096a8f3493b3dbb9122b7db18d15c8&amp;id=7" title="Run the live audit of our stateful circuit-breaker">
+        <span class="pb-k"><span class="dot" data-dot></span>Stateful breaker - LATCH</span>
+        <b>#215 / circuit 7</b>
+        <span class="pb-d">2048/2048 step() exhaustive</span>
+        <span class="pb-s" data-status>checking circuitStatus...</span>
+      </a>
+      <a class="pb" id="pbRegistry" href="https://repo.sourcify.dev/196/0x7F4f2f31e088F4cDBfA78e57d09baE73c5E8e420" target="_blank" rel="noopener" title="Sourcify: verified source of BastionRegistry">
+        <span class="pb-k"><span class="dot" data-dot></span>BastionRegistry</span>
+        <b class="mono">0x7F4f...e420</b>
+        <span class="pb-d" data-sourcify>Sourcify: checking...</span>
+        <span class="pb-s" data-status>reading attestationCount...</span>
+      </a>
+      <a class="pb" id="pbGuard" href="https://repo.sourcify.dev/196/0x8646e4eDe13C95D0425B4Eea84D6F4F0f06f6ecd" target="_blank" rel="noopener" title="Sourcify: verified source of BastionGuard">
+        <span class="pb-k"><span class="dot" data-dot></span>BastionGuard</span>
+        <b class="mono">0x8646...6ecd</b>
+        <span class="pb-d" data-sourcify>Sourcify: checking...</span>
+        <span class="pb-s" data-status>reading policy + policyStatus...</span>
+      </a>
+      <a class="pb" id="pbExec" href="https://web3.okx.com/explorer/x-layer/tx/0x34d851d7a683088051403398fc9479f5ceeb1ec0553711341fa6a197ce0ea8e3" target="_blank" rel="noopener" title="OKX explorer: the real guarded execute transaction">
+        <span class="pb-k"><span class="dot" data-dot></span>Guarded execute</span>
+        <b class="mono">tx 0x34d8...e8e3</b>
+        <span class="pb-d">agent -&gt; guard -&gt; circuit 6</span>
+        <span class="pb-s" data-status>reading receipt...</span>
+      </a>
+    </div>
+  </section>
+
+  <section class="judge" aria-label="Judge dashboard">
+    <div class="card reg-card">
+      <div class="card-head">
+        <h3>Attested circuits - BastionRegistry on X Layer</h3>
+        <button class="chip" id="regRefresh" type="button">Refresh</button>
+      </div>
+      <p class="muted small" id="regMeta">Reading attestation events and live circuitStatus from X Layer RPC...</p>
+      <div class="table-wrap" id="regTable"></div>
+    </div>
+    <div class="card demo-card">
+      <h3>1-click on-chain demo</h3>
+      <p class="muted small">Policy circuit #215 / 6 - each click is a live <code>eval</code> eth_call on X Layer</p>
+      <div class="demo-buttons" id="heroPresets">
+        <button type="button" class="demo ALLOW" data-preset="allow">Test ALLOW (0x67)</button>
+        <button type="button" class="demo ESCALATE" data-preset="escalate">Test ESCALATE (0x77)</button>
+        <button type="button" class="demo DENY" data-preset="deny">Test DENY (0xe7)</button>
+      </div>
+      <div class="demo-out" id="heroOut"><span class="muted">Click a test: the decision comes from the audited circuit on-chain, not from this page.</span></div>
+      <div class="demo-sep"></div>
+      <p class="muted small">Stateful circuit-breaker #215 / 7 - live <code>step(state, inputs)</code>; TRIPPED stays latched until a cosigner reset</p>
+      <div class="demo-buttons" id="beatButtons">
+        <button type="button" data-beat="normal">Normal action</button>
+        <button type="button" data-beat="anomaly">Raise anomaly</button>
+        <button type="button" data-beat="reset">Cosigner reset</button>
+      </div>
+      <div class="beat-head"><span class="latch" id="latchPill">TRIPPED = 0</span><span class="muted small" id="beatMeta">state carried between beats by this page</span></div>
+      <ol class="beats" id="beatLog"></ol>
+    </div>
+  </section>
+
   <nav class="tabs" role="tablist">
     <button role="tab" class="tab active" data-tab="audit">Circuit Auditor</button>
     <button role="tab" class="tab" data-tab="policy">Policy Studio</button>
@@ -72,6 +141,12 @@
         <h2>Agent guardrail, decided by a circuit</h2>
         <p><code>BastionGuard</code> is a smart account for an AI agent. For every call it computes 8 facts, packs them LSB-first and calls the audited TapeOut policy circuit. Output bit 0 executes the call, bit 1 escalates to a human. If the circuit's netlist or the TapeOut implementation changes after the audit, the guard refuses to act.</p>
       </div>
+      <div class="presets" id="guardPresets">
+        <span class="muted small">1-click on-chain test (circuit #215 / 6):</span>
+        <button type="button" class="chip ALLOW" data-preset="allow">Test ALLOW (0x67)</button>
+        <button type="button" class="chip ESCALATE" data-preset="escalate">Test ESCALATE (0x77)</button>
+        <button type="button" class="chip DENY" data-preset="deny">Test DENY (0xe7)</button>
+      </div>
       <div class="grid2">
         <div class="card">
           <h3>Proposed agent action</h3>
@@ -96,8 +171,8 @@
             </select>
           </label>
           <div class="row tight" id="gChainRow" hidden>
-            <label>Policy processor<input id="gCpu" spellcheck="false" placeholder="0x..."></label>
-            <label class="narrow">Circuit ID<input id="gId" type="number" min="1"></label>
+            <label>Policy processor<input id="gCpu" spellcheck="false" placeholder="0x..." value="0x244fa5b479096a8f3493b3dbb9122b7db18d15c8"></label>
+            <label class="narrow">Circuit ID<input id="gId" type="number" min="1" value="6"></label>
           </div>
         </div>
         <div class="card" id="guardOut"></div>
@@ -130,7 +205,7 @@
   </main>
 
   <footer>
-    <span>Read-only: this page only issues eth_call / eth_getStorageAt / eth_getCode to X Layer RPC. Source: MIT. TAP-02 vectors: TapeOutProtocol/TAPs (CC0 / MIT).</span>
+    <span>Read-only: this page only issues read calls (eth_call, eth_getTransactionReceipt, eth_getStorageAt, eth_getCode) to X Layer RPC and never asks for a wallet. Source: <a href="https://github.com/zColdWater/bastion-warden-tapeout" target="_blank" rel="noopener">github.com/zColdWater/bastion-warden-tapeout</a> (MIT). TAP-02 vectors: TapeOutProtocol/TAPs (CC0 / MIT).</span>
   </footer>
   <script type="module" src="app.js"></script>
 </body>

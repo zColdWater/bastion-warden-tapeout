@@ -7,8 +7,14 @@ import { compilePolicy, checkConformance, BASTION_POLICY } from './compiler.js';
 import { load, beat, pack, unpack, hexToBytes, bytesToHex } from './tap02.js';
 import { decide } from './guard.js';
 import { sha256 } from './hash.js';
+import { BREAKER_SPEC, breakerBeat } from './breaker.js';
+import { BASTION_XLAYER, loadLeaderboard } from './registry.js';
 
 const ADDR = { type: 'string', pattern: '^0x[0-9a-fA-F]{40}$' };
+
+/** Named policy specs accepted by the auditor (string preset or { preset }). */
+export const SPEC_PRESETS = Object.freeze({ [BASTION_POLICY.name]: BASTION_POLICY, [BREAKER_SPEC.name]: BREAKER_SPEC });
+export const resolveSpec = (spec) => (typeof spec === 'string' ? SPEC_PRESETS[spec] || null : spec && spec.preset ? SPEC_PRESETS[spec.preset] || null : spec || null);
 
 /** Client pinned to one block so every read in a report is consistent (TAP-02 section 7.3). */
 export async function pinnedClient(rpc) {
@@ -45,9 +51,15 @@ export async function listProcessors(client, { from = 0, count = 10 } = {}) {
 }
 
 /** Build the tool table. `makeClient` returns a (pinned) TapeOut client; injectable for tests. */
-export function buildTools({ makeClient } = {}) {
+export function buildTools({ makeClient, registryRpc: injectedRegistryRpc, loadIndex: injectedLoadIndex } = {}) {
   const rpc = makeClient ? null : createRpc();
   const getClient = makeClient || (() => pinnedClient(rpc));
+  const registryRpc = injectedRegistryRpc || rpc;
+  const loadIndex = injectedLoadIndex || (async () => {
+    // Published index lives next to the web UI (web/attestations.json). Node only: read it from disk.
+    const { readFile } = await import('node:fs/promises');
+    return JSON.parse(await readFile(new URL('../../web/attestations.json', import.meta.url), 'utf8'));
+  });
   return {
     tapeout_protocol_status: {
       description: 'Check the live TapeOut deployment on X Layer (chainId 196): processor count, factory seal state, factory and beacon implementations versus the published TAP-10 values.',
@@ -68,12 +80,15 @@ export function buildTools({ makeClient } = {}) {
           processor: ADDR,
           circuitId: { type: 'integer', minimum: 1 },
           samples: { type: 'integer', minimum: 1, maximum: 256 },
-          spec: { type: 'object', description: '{ inputs: string[], outputs: [{ name, expr }] } or the string preset "shipbastion-agent-guard-v1"' },
+          exhaustiveLimit: { type: 'integer', minimum: 1, maximum: 16, description: 'Check every (state, input) pair when nIn + nState <= this limit' },
+          concurrency: { type: 'integer', minimum: 1, maximum: 16 },
+          spec: { type: ['object', 'string'], description: '{ inputs: string[], outputs: [{ name, expr }], state?: string[], next?: [{ name, expr }] } or a preset name: "shipbastion-agent-guard-v1", "shipbastion-agent-breaker-v1"' },
         },
       },
       handler: async (a) => {
-        const spec = a.spec === 'shipbastion-agent-guard-v1' || a.spec?.preset === 'shipbastion-agent-guard-v1' ? BASTION_POLICY : a.spec;
-        const report = await auditCircuit(await getClient(), a.processor, a.circuitId, { samples: a.samples, spec });
+        const spec = resolveSpec(a.spec);
+        if (a.spec && !spec) throw new Error(`unknown spec preset: ${typeof a.spec === 'string' ? a.spec : a.spec.preset}`);
+        const report = await auditCircuit(await getClient(), a.processor, a.circuitId, { samples: a.samples, spec, exhaustiveLimit: a.exhaustiveLimit, concurrency: a.concurrency });
         report.attestation = {
           contract: 'BastionRegistry.attestCircuit(cpu, id, verdict, riskScore, reportHash, uri)',
           args: [a.processor, a.circuitId, VERDICT_CODE[report.verdict], report.riskScore, report.reportHash],
@@ -140,7 +155,35 @@ export function buildTools({ makeClient } = {}) {
         return decide(a.action, a.config, { netlist: compilePolicy(BASTION_POLICY).netlist });
       },
     },
+    bastion_breaker_step: {
+      description: 'One beat of the ShipBastion stateful agent circuit-breaker (sequential TapeOut circuit with a 1-bit LATCH) through on-chain step(). TRIPPED latches on an anomaly and stays set across beats until a cosigner reset; while tripped every action is DENY. Pass the returned newStateHex back as stateHex on the next beat.',
+      inputSchema: {
+        type: 'object', required: ['processor', 'circuitId'],
+        properties: {
+          processor: ADDR,
+          circuitId: { type: 'integer', minimum: 1 },
+          stateHex: { type: 'string', description: 'TRIPPED state from the previous beat (0x00 or 0x01)' },
+          facts: { type: 'integer', minimum: 0, maximum: 255, description: 'the 8 BastionGuard policy facts, packed LSB-first (e.g. 103 = 0x67)' },
+          anomaly: { type: 'boolean' },
+          cosignerReset: { type: 'boolean' },
+        },
+      },
+      handler: async (a) => {
+        const state = parseInt(String(a.stateHex || '0x00').replace(/^0x/, '') || '0', 16) & 1;
+        const r = await breakerBeat({ client: await getClient(), processor: a.processor, circuitId: a.circuitId }, state, Number(a.facts ?? 0x67) & 0xff, !!a.anomaly, !!a.cosignerReset);
+        return { ...r, spec: BREAKER_SPEC.next[0].expr };
+      },
+    },
+    bastion_registry_leaderboard: {
+      description: 'Circuits and contracts attested in BastionRegistry on X Layer, each verified from its attestation transaction receipt (decoded event) and re-checked live (circuitStatus: CLEARED / NOT_CLEARED / NETLIST_DRIFT / IMPLEMENTATION_DRIFT / ...). Also returns the on-chain attestationCount.',
+      inputSchema: { type: 'object', properties: { index: { type: 'object', description: 'optional attestation index { entries: [...] }; defaults to the published index' } } },
+      handler: async (a = {}) => {
+        if (!registryRpc && !a.index) throw new Error('no attestation index available');
+        const index = a.index || (await loadIndex());
+        return loadLeaderboard(registryRpc || createRpc(), index);
+      },
+    },
   };
 }
 
-export const META = { name: 'bastion-warden', version: '1.0.0', chain: XLAYER, deployments: TAPEOUT_XLAYER };
+export const META = { name: 'bastion-warden', version: '1.1.0', chain: XLAYER, deployments: TAPEOUT_XLAYER, bastion: BASTION_XLAYER };

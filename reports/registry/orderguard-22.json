@@ -1,0 +1,95 @@
+{
+  "format": "shipbastion-tapeout-audit/1",
+  "target": {
+    "chainId": 196,
+    "processor": "0x57f319cf056f72f48cf1dbb670f2a3db007aa355",
+    "circuitId": "22"
+  },
+  "verdict": "WARN",
+  "riskScore": 8,
+  "circuitScore": 92,
+  "protocolScore": 72,
+  "facts": {
+    "block": 77467179,
+    "registeredProcessor": true,
+    "factorySealed": false,
+    "factoryImplementation": "0x336e9f0f4c3fee7c8c803377e4dea00293f4ae2a",
+    "beaconImplementation": "0x977f217887e085d298cb3819cdad5a0ee35f29b2",
+    "processorCodeHash": "0x57aa306fd0be97087da3534e03398f5ff4efd533b5be4e45a405ce86fa6717d5",
+    "processorName": "OrderGuard",
+    "tapeoutFeeWei": "1300000000000000",
+    "circuitOwner": "0x1e91db86a9e468a4d98b24034b2c74e68705379d",
+    "circuitInfo": {
+      "nIn": 24,
+      "nOut": 1,
+      "nState": 0,
+      "gateCount": 37
+    },
+    "netlistBytes": 259,
+    "netlistSha256": "0x388c8b7352429fa96e85333e15651adb923998ea193a9508c59ad0524458ff96",
+    "netlistKeccak256": "0xeaf34f09be11913b63d73cb785a6d613789034924168c22ac1b5bfa7bd458e61",
+    "structure": {
+      "nand": 37,
+      "latch": 0,
+      "ref": 0,
+      "depth": 16,
+      "gateCount": 37,
+      "nState": 0,
+      "deadInputs": [
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ]
+    },
+    "refClosure": [],
+    "estimatedEvalGas": 85729,
+    "differential": {
+      "method": "eval",
+      "vectors": 128,
+      "exhaustive": false,
+      "agree": 128,
+      "seed": 196
+    }
+  },
+  "findings": [
+    {
+      "layer": "protocol",
+      "severity": "high",
+      "id": "P-UNSEALED",
+      "title": "Processor factory is not sealed",
+      "detail": "Processors are beacon proxies and the factory owner can still upgrade the circuit implementation, so stored netlists and their evaluation may change after tape-out (TAP-02 Open question 1). Mitigation: bind attestations to the netlist hash and beacon implementation and re-check them at use time (BastionRegistry.isCleared does this on-chain)."
+    },
+    {
+      "layer": "protocol",
+      "severity": "medium",
+      "id": "P-FACTORY-UPGRADED",
+      "title": "Factory implementation differs from the published TAP-10 value",
+      "detail": "ERC-1967 slot holds 0x336e9f0f4c3fee7c8c803377e4dea00293f4ae2a; TAP-10 Deployments lists 0x74956236Ab64eD143933040B4137E8A352e4d17b. The factory has been upgraded since publication; clients that pin the TAP-10 value would fail closed."
+    },
+    {
+      "layer": "circuit",
+      "severity": "medium",
+      "id": "C-DEAD-INPUT",
+      "title": "Inputs with no effect on any output",
+      "detail": "Input pins 8, 9, 10, 11, 12, 13, 14, 15 never reach an output. If a consumer relies on these bits as a guard, the guard is silently disabled."
+    }
+  ],
+  "seed": 196,
+  "reportHash": "0xf6a22d1c2a195968daa602e5896e786987be7d24d5b017529c7811b61c1d08db",
+  "elapsedMs": 16835,
+  "attestation": {
+    "contract": "BastionRegistry.attestCircuit(cpu, id, verdict, riskScore, reportHash, uri)",
+    "args": [
+      "0x57f319cf056f72f48cf1dbb670f2a3db007aa355",
+      22,
+      2,
+      8,
+      "0xf6a22d1c2a195968daa602e5896e786987be7d24d5b017529c7811b61c1d08db"
+    ]
+  }
+}

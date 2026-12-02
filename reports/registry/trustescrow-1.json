@@ -1,0 +1,102 @@
+{
+  "format": "shipbastion-tapeout-audit/1",
+  "target": {
+    "chainId": 196,
+    "processor": "0x9ba56f752cc77e9d9c86728c5a7c20ba58093660",
+    "circuitId": "1"
+  },
+  "verdict": "WARN",
+  "riskScore": 8,
+  "circuitScore": 92,
+  "protocolScore": 72,
+  "facts": {
+    "block": 77467196,
+    "registeredProcessor": true,
+    "factorySealed": false,
+    "factoryImplementation": "0x336e9f0f4c3fee7c8c803377e4dea00293f4ae2a",
+    "beaconImplementation": "0x977f217887e085d298cb3819cdad5a0ee35f29b2",
+    "processorCodeHash": "0x57aa306fd0be97087da3534e03398f5ff4efd533b5be4e45a405ce86fa6717d5",
+    "processorName": "TrustEscrow",
+    "tapeoutFeeWei": "1300000000000000",
+    "circuitOwner": "0x7f5b7a1d95466a5dcd778f243809a8fdb3655a31",
+    "circuitInfo": {
+      "nIn": 10,
+      "nOut": 5,
+      "nState": 4,
+      "gateCount": 215
+    },
+    "netlistBytes": 1493,
+    "netlistSha256": "0x841031ea0310c5f9c72db5ac064d76d1535149fe25a3258a0966b72e5b2c4c61",
+    "netlistKeccak256": "0x61066ed2b079d431762b39c15dac10edaef12cfe6c1e995659dde0d056d13d09",
+    "structure": {
+      "nand": 211,
+      "latch": 4,
+      "ref": 0,
+      "depth": 29,
+      "gateCount": 215,
+      "nState": 4,
+      "deadInputs": [
+        0
+      ]
+    },
+    "refClosure": [],
+    "estimatedEvalGas": 498155,
+    "differential": {
+      "method": "step",
+      "vectors": 128,
+      "exhaustive": false,
+      "agree": 128,
+      "seed": 196
+    }
+  },
+  "findings": [
+    {
+      "layer": "protocol",
+      "severity": "high",
+      "id": "P-UNSEALED",
+      "title": "Processor factory is not sealed",
+      "detail": "Processors are beacon proxies and the factory owner can still upgrade the circuit implementation, so stored netlists and their evaluation may change after tape-out (TAP-02 Open question 1). Mitigation: bind attestations to the netlist hash and beacon implementation and re-check them at use time (BastionRegistry.isCleared does this on-chain)."
+    },
+    {
+      "layer": "protocol",
+      "severity": "medium",
+      "id": "P-FACTORY-UPGRADED",
+      "title": "Factory implementation differs from the published TAP-10 value",
+      "detail": "ERC-1967 slot holds 0x336e9f0f4c3fee7c8c803377e4dea00293f4ae2a; TAP-10 Deployments lists 0x74956236Ab64eD143933040B4137E8A352e4d17b. The factory has been upgraded since publication; clients that pin the TAP-10 value would fail closed."
+    },
+    {
+      "layer": "circuit",
+      "severity": "medium",
+      "id": "C-DEAD-INPUT",
+      "title": "Inputs with no effect on any output",
+      "detail": "Input pins 0 never reach an output. If a consumer relies on these bits as a guard, the guard is silently disabled."
+    },
+    {
+      "layer": "circuit",
+      "severity": "info",
+      "id": "C-DEPTH",
+      "title": "Critical path exceeds the PoD depth limit",
+      "detail": "Depth 29 > 16; fine for tape-out, not eligible where PoD depth limits apply."
+    },
+    {
+      "layer": "circuit",
+      "severity": "info",
+      "id": "C-SEQUENTIAL",
+      "title": "Sequential circuit (has LATCH state)",
+      "detail": "nState = 4. eval reverts with \"has latch: use step\"; consumers must call step with explicit state or beat."
+    }
+  ],
+  "seed": 196,
+  "reportHash": "0xc9161a33e69cf4972a1d209c292403d2c9c73be3299d6d9646bc3b18ac6f48a7",
+  "elapsedMs": 17273,
+  "attestation": {
+    "contract": "BastionRegistry.attestCircuit(cpu, id, verdict, riskScore, reportHash, uri)",
+    "args": [
+      "0x9ba56f752cc77e9d9c86728c5a7c20ba58093660",
+      1,
+      2,
+      8,
+      "0xc9161a33e69cf4972a1d209c292403d2c9c73be3299d6d9646bc3b18ac6f48a7"
+    ]
+  }
+}

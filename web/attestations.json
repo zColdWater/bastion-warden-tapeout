@@ -1,0 +1,117 @@
+{
+  "format": "shipbastion-attestation-index/1",
+  "chainId": 196,
+  "registry": "0x7F4f2f31e088F4cDBfA78e57d09baE73c5E8e420",
+  "note": "Index of BastionRegistry attestation transactions. The UI verifies every entry from its transaction receipt (decoded event) and re-reads live state; nothing here is trusted on its own.",
+  "generatedAtBlock": 77467715,
+  "entries": [
+    {
+      "kind": "circuit",
+      "processor": "0x244fa5b479096a8f3493b3dbb9122b7db18d15c8",
+      "circuitId": 6,
+      "label": "Bastion policy #6",
+      "ours": true,
+      "tx": "0x9a94c1ec0769ab77e163472d91c81ecd5f76d3d2af86b7ca92c213f602878a7f",
+      "block": 77395925,
+      "report": "reports/policy-circuit-6.json"
+    },
+    {
+      "kind": "contract",
+      "target": "0x244fa5b479096a8f3493b3dbb9122b7db18d15c8",
+      "label": "Processor #215 (guard call target)",
+      "ours": true,
+      "tx": "0x0fa6dc3d682348fb4960bc078518ea5f80caf42bb036bc39e5dbdc8098ee3d8b",
+      "block": 77395946
+    },
+    {
+      "kind": "circuit",
+      "processor": "0x839bdd6fa7a66416a609a735e11de5411b98574e",
+      "circuitId": 1,
+      "label": "OnlyTestXLayer #1 - XOR",
+      "ours": false,
+      "tx": "0x505c87cc52cbeb728662f116d176d5eed71bdf1f6db2c9429f64e55c88642a0f",
+      "block": 77467654,
+      "report": "reports/registry/onlytestxlayer-1.json"
+    },
+    {
+      "kind": "circuit",
+      "processor": "0x839bdd6fa7a66416a609a735e11de5411b98574e",
+      "circuitId": 4,
+      "label": "OnlyTestXLayer #4",
+      "ours": false,
+      "tx": "0x879f52b9839c962b6f90e4725279fd6bbb06c4646f5583203beb6d2467cc1842",
+      "block": 77467660,
+      "report": "reports/registry/onlytestxlayer-4.json"
+    },
+    {
+      "kind": "circuit",
+      "processor": "0xc87e52ee14a51b6ec9ddcb23a9c0aaf498515123",
+      "circuitId": 3,
+      "label": "TapeOk #3",
+      "ours": false,
+      "tx": "0xdfa2070ef521be748f0b5c898d863313ad044572b02c7e633860599acbbe5110",
+      "block": 77467667,
+      "report": "reports/registry/tapeok-3.json"
+    },
+    {
+      "kind": "circuit",
+      "processor": "0x244fa5b479096a8f3493b3dbb9122b7db18d15c8",
+      "circuitId": 1,
+      "label": "ICAT-Flame Chip #1",
+      "ours": false,
+      "tx": "0xe69dc0ce038986e8ad4ce8b020b3863d3abfd28a450d3e432f22d4a3a5c66303",
+      "block": 77467672,
+      "report": "reports/registry/icat-flame-chip-1.json"
+    },
+    {
+      "kind": "circuit",
+      "processor": "0x57f319cf056f72f48cf1dbb670f2a3db007aa355",
+      "circuitId": 28,
+      "label": "OrderGuard #28",
+      "ours": false,
+      "tx": "0x48df051a73952698a5c0fbfb40a8677de0126d14f96b1d7f86ee0c7bffed175d",
+      "block": 77467679,
+      "report": "reports/registry/orderguard-28.json"
+    },
+    {
+      "kind": "circuit",
+      "processor": "0x57f319cf056f72f48cf1dbb670f2a3db007aa355",
+      "circuitId": 22,
+      "label": "OrderGuard #22",
+      "ours": false,
+      "tx": "0xadfeab884e1a37ff38c503bbf662fe1a7ae00cf3ffbeaa9fdbc9a7f83c8dc720",
+      "block": 77467684,
+      "report": "reports/registry/orderguard-22.json"
+    },
+    {
+      "kind": "circuit",
+      "processor": "0x9ba56f752cc77e9d9c86728c5a7c20ba58093660",
+      "circuitId": 1,
+      "label": "TrustEscrow #1",
+      "ours": false,
+      "tx": "0x1fd3d851cdbe857e8d26fe96d0bba30668788e2b603929db465a5f8f002db515",
+      "block": 77467689,
+      "report": "reports/registry/trustescrow-1.json"
+    },
+    {
+      "kind": "circuit",
+      "processor": "0x11ff9976c86e4c868a803bc9b5e1ba7749226f99",
+      "circuitId": 4,
+      "label": "PolicyRouter #4",
+      "ours": false,
+      "tx": "0xa36babdda9c95ac718bed6812650e6c4fc9f55feace85f3c1f623f04dcbcfb3a",
+      "block": 77467697,
+      "report": "reports/registry/policyrouter-4.json"
+    },
+    {
+      "kind": "circuit",
+      "processor": "0x244fa5b479096a8f3493b3dbb9122b7db18d15c8",
+      "circuitId": 7,
+      "label": "Bastion breaker #7",
+      "ours": true,
+      "tx": "0xe3954b50da21e9471010139279bd681f18d1464400a26344f22d672f620c8ff4",
+      "block": 77467704,
+      "report": "reports/registry/shipbastion-breaker-7.json"
+    }
+  ]
+}

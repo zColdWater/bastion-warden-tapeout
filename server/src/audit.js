@@ -192,14 +192,28 @@ export async function auditCircuit(client, cpu, id, opts = {}) {
   }
 
   // ---- 3. differential verification against the chain ---------------------------
+  // Default: exhaustive for combinational circuits with nIn <= 8, otherwise `samples` seeded random vectors.
+  // opts.exhaustiveLimit = L: exhaustive over every (state, input) pair whenever nIn + nState <= L (L <= 16),
+  // which turns the step() check of a small sequential circuit into a complete proof of its transition table.
   const rnd = prng(seed);
-  const exhaustive = root.nState === 0 && root.nIn <= 8;
-  const n = exhaustive ? 1 << root.nIn : samples;
-  let agree = 0;
-  const mismatches = [];
+  const exLimit = Math.min(16, Number(opts.exhaustiveLimit) || 0);
+  const exhaustive = exLimit ? root.nIn + root.nState <= exLimit : root.nState === 0 && root.nIn <= 8;
+  const n = exhaustive ? 2 ** (root.nIn + root.nState) : samples;
+  const vectors = [];
   for (let k = 0; k < n; k++) {
-    const inBits = exhaustive ? Array.from({ length: root.nIn }, (_, j) => (k >> j) & 1) : randomBits(rnd, root.nIn);
-    const stBits = root.nState === 0 ? [] : randomBits(rnd, root.nState);
+    if (exhaustive) {
+      vectors.push({
+        inBits: Array.from({ length: root.nIn }, (_, j) => Math.floor(k / 2 ** j) % 2),
+        stBits: Array.from({ length: root.nState }, (_, j) => Math.floor(k / 2 ** (root.nIn + j)) % 2),
+      });
+    } else {
+      const inBits = randomBits(rnd, root.nIn);
+      vectors.push({ inBits, stBits: root.nState === 0 ? [] : randomBits(rnd, root.nState) });
+    }
+  }
+  const outcome = new Array(n);
+  async function check(k) {
+    const { inBits, stBits } = vectors[k];
     const local = beat(root, stBits, inBits);
     let chainOut;
     let chainState = null;
@@ -211,13 +225,25 @@ export async function auditCircuit(client, cpu, id, opts = {}) {
         chainState = unpack(r.newState, root.nState);
       }
     } catch (e) {
-      mismatches.push({ vector: k, error: e.message });
-      continue;
+      outcome[k] = { ok: false, detail: { vector: k, error: e.message } };
+      return;
     }
     const same = chainOut.every((b, j) => b === local.outputs[j]) && (!chainState || chainState.every((b, j) => b === local.newState[j]));
-    if (same) agree++;
-    else if (mismatches.length < 8) mismatches.push({ vector: k, inputs: bytesToHex(pack(inBits)), local: bytesToHex(pack(local.outputs)), chain: bytesToHex(pack(chainOut)) });
+    outcome[k] = same ? { ok: true } : {
+      ok: false,
+      detail: {
+        vector: k, inputs: bytesToHex(pack(inBits)), state: stBits.length ? bytesToHex(pack(stBits)) : undefined,
+        local: bytesToHex(pack(local.outputs)), chain: bytesToHex(pack(chainOut)),
+        localState: chainState ? bytesToHex(pack(local.newState)) : undefined, chainState: chainState ? bytesToHex(pack(chainState)) : undefined,
+      },
+    };
   }
+  // Bounded concurrency (default 1: gentle on public RPCs). Results are aggregated in vector order.
+  const workers = Math.max(1, Math.min(32, Number(opts.concurrency) || 1));
+  let cursor = 0;
+  await Promise.all(Array.from({ length: Math.min(workers, n) }, async () => { while (cursor < n) await check(cursor++); }));
+  const agree = outcome.filter((o) => o && o.ok).length;
+  const mismatches = outcome.filter((o) => o && !o.ok).slice(0, 8).map((o) => o.detail);
   facts.differential = { method: root.nState === 0 ? 'eval' : 'step', vectors: n, exhaustive, agree, seed };
   if (agree !== n) {
     findings.push(finding('circuit', 'critical', 'C-DIFF', 'On-chain evaluation differs from TAP-02 semantics',
@@ -227,9 +253,24 @@ export async function auditCircuit(client, cpu, id, opts = {}) {
   // ---- 4. spec conformance --------------------------------------------------------
   if (opts.spec) {
     const spec = opts.spec;
-    if (spec.inputs.length !== root.nIn || spec.outputs.length !== root.nOut) {
+    const specState = spec.state || [];
+    if (spec.inputs.length !== root.nIn || spec.outputs.length !== root.nOut || specState.length !== root.nState) {
       findings.push(finding('spec', 'critical', 'S-ARITY', 'Circuit arity does not match the declared policy',
-        `spec ${spec.inputs.length} in / ${spec.outputs.length} out, circuit ${root.nIn} in / ${root.nOut} out.`));
+        `spec ${spec.inputs.length} in / ${spec.outputs.length} out / ${specState.length} state, circuit ${root.nIn} in / ${root.nOut} out / ${root.nState} state.`));
+    } else if (root.nState > 0 && root.nIn + root.nState <= 16) {
+      // Sequential spec: every (state, input) pair, checking both the outputs and the next state of each LATCH bit.
+      const bad = [];
+      const total = 2 ** (root.nIn + root.nState);
+      for (let v = 0; v < total && bad.length < 8; v++) {
+        const inBits = Array.from({ length: root.nIn }, (_, j) => Math.floor(v / 2 ** j) % 2);
+        const stBits = Array.from({ length: root.nState }, (_, j) => Math.floor(v / 2 ** (root.nIn + j)) % 2);
+        const env = Object.fromEntries([...spec.inputs.map((nm, j) => [nm, inBits[j]]), ...specState.map((nm, j) => [nm, stBits[j]])]);
+        const r = beat(root, stBits, inBits);
+        spec.outputs.forEach((o, j) => { const w = evalExpr(o.expr, env); if (w !== r.outputs[j]) bad.push({ input: v, output: o.name, want: w, got: r.outputs[j] }); });
+        (spec.next || []).forEach((o, j) => { const w = evalExpr(o.expr, env); if (w !== r.newState[j]) bad.push({ input: v, state: o.name, want: w, got: r.newState[j] }); });
+      }
+      facts.specConformance = { cases: total, mismatches: bad.length, sequential: true };
+      if (bad.length) findings.push(finding('spec', 'critical', 'S-MISMATCH', 'Circuit does not implement the declared policy', `${bad.length}+ mismatching (state, input) rows.`, { mismatches: bad }));
     } else if (root.nState === 0 && root.nIn <= 16) {
       const bad = [];
       for (let v = 0; v < 1 << root.nIn && bad.length < 8; v++) {

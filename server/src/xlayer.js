@@ -1,6 +1,6 @@
 // Read-only X Layer (chainId 196) client for the TapeOut protocol contracts.
-// Only eth_call / eth_getStorageAt / eth_getCode / eth_blockNumber are ever issued:
-// this module cannot send transactions. Isomorphic (uses global fetch).
+// Only read methods (READ_ONLY_METHODS: eth_call, eth_getStorageAt, eth_getCode, eth_getTransactionReceipt,
+// eth_getLogs, ...) are ever issued: this module cannot send transactions. Isomorphic (uses global fetch).
 
 import { hexToBytes, bytesToHex } from './tap02.js';
 
@@ -88,28 +88,45 @@ export class RpcError extends Error {
   }
 }
 
-/** Create a JSON-RPC transport. `fetchImpl` is injectable for tests. */
+export const READ_ONLY_METHODS = Object.freeze([
+  'eth_call', 'eth_chainId', 'eth_blockNumber', 'eth_getStorageAt', 'eth_getCode', 'eth_getBalance',
+  'eth_getTransactionReceipt', 'eth_getLogs', 'eth_getBlockByNumber',
+]);
+
+const abortError = () => {
+  const e = new Error('request superseded by newer input');
+  e.name = 'AbortError';
+  return e;
+};
+
+/**
+ * Create a JSON-RPC transport. `fetchImpl` is injectable for tests.
+ * request(method, params, { signal }) - an aborted signal cancels the in-flight fetch and all retries.
+ */
 export function createRpc({ urls = XLAYER.rpc, fetchImpl = globalThis.fetch, timeoutMs = 15000, retries = 3 } = {}) {
   let id = 0;
-  const READ_ONLY = new Set(['eth_call', 'eth_chainId', 'eth_blockNumber', 'eth_getStorageAt', 'eth_getCode', 'eth_getBalance']);
-  async function request(method, params) {
+  const READ_ONLY = new Set(READ_ONLY_METHODS);
+  async function request(method, params, { signal } = {}) {
     if (!READ_ONLY.has(method)) throw new Error(`refusing non read-only RPC method: ${method}`);
+    if (signal && signal.aborted) throw abortError();
     let lastErr;
     const plan = [];
     for (let r = 0; r < retries; r++) for (const u of urls) plan.push(u);
     for (let attempt = 0; attempt < plan.length; attempt++) {
       const url = plan[attempt];
       if (attempt >= urls.length) await new Promise((ok) => setTimeout(ok, 250 * attempt));
+      if (signal && signal.aborted) throw abortError();
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+      const onAbort = () => ctrl && ctrl.abort();
+      if (signal) signal.addEventListener('abort', onAbort, { once: true });
       try {
-        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
         const res = await fetchImpl(url, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params }),
           signal: ctrl ? ctrl.signal : undefined,
         });
-        if (timer) clearTimeout(timer);
         const body = await res.json();
         if (body && body.error) {
           const msg = String(body.error.message || 'rpc error');
@@ -120,8 +137,12 @@ export function createRpc({ urls = XLAYER.rpc, fetchImpl = globalThis.fetch, tim
         if (!body || body.result === undefined) throw new Error(`malformed RPC response (HTTP ${res.status})`);
         return body.result;
       } catch (err) {
+        if (signal && signal.aborted) throw abortError(); // superseded: never retry, never report
         lastErr = err;
         if (err instanceof RpcError) throw err; // deterministic revert: do not retry elsewhere
+      } finally {
+        if (timer) clearTimeout(timer);
+        if (signal) signal.removeEventListener('abort', onAbort);
       }
     }
     throw lastErr;

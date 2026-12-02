@@ -40,6 +40,37 @@ Agents get all of this as **MCP tools**. People get it as a **web app** that tal
 | **Guarded `execute`** (agent calls `eval(6, 0x67)` through the guard; `Decision` inputs `0x67` -> outputs `0x01` ALLOW) | [`0x34d851d7…e8e3`](https://web3.okx.com/explorer/x-layer/tx/0x34d851d7a683088051403398fc9479f5ceeb1ec0553711341fa6a197ce0ea8e3) |
 | Registry `transferOwnership(treasury)` | [`0xade59bd5…02ae`](https://web3.okx.com/explorer/x-layer/tx/0xade59bd5a100a1388375ca822c1671985aa41695b6c0f05ed876ba402de402ae) |
 
+### v1.1 (2026-12-02): stateful circuit-breaker + a populated on-chain safety registry
+
+**Circuit 7: stateful agent circuit-breaker (sequential, 1 LATCH).** `TRIPPED' = anomaly | (TRIPPED & !cosignerReset)`, `ALLOW = policy6.ALLOW & !TRIPPED'`, `ESCALATE = policy6.ESCALATE & !TRIPPED'`. Once an anomaly is reported, every action is DENY across beats (and blocks) until a human cosigner resets the latch, and an anomaly beats a reset. The netlist (`server/src/breaker.js`) is **1 LATCH + 4 TAP-02 REF elements to our audited circuit 6** with zero NAND records, so the stateful layer reuses the exact audited policy logic and cost one LATCH token to tape out.
+
+| Item | Value |
+|---|---|
+| Circuit | processor #215 `0x244fa5b4…15c8`, **circuit ID 7**, 10 in / 2 out / 1 state bit / 101 gates, netlist sha256 `0x05fa50a0…dba3` |
+| `mint(1,1)` LATCH | [`0xf0371a8d…0618`](https://web3.okx.com/explorer/x-layer/tx/0xf0371a8dc04ff819fc35fef8ea4919610876255edd4e2d562984e1e0fda00618) |
+| `tapeout(netlist, 10, 2)` | [`0x4e9005c7…a1a2`](https://web3.okx.com/explorer/x-layer/tx/0x4e9005c7b08b4b3de34d8758b430a5ae8d4e4c1411638f7c49584ff02bbca1a2) |
+| Proof | **2048/2048 (state × input) `step()` rows exhaustive on mainnet** = TAP-02 reference = declared spec (`reports/registry/shipbastion-breaker-7.json`, reportHash `0xa9b8dfad…449b`); re-proved in Solidity by `XLAYER_FORK=1 forge test --match-contract XLayerForkTest` |
+| Attestation | [`0xe3954b50…8ff4`](https://web3.okx.com/explorer/x-layer/tx/0xe3954b50da21e9471010139279bd681f18d1464400a26344f22d672f620c8ff4), `circuitStatus = CLEARED` |
+
+**BastionRegistry now holds 10 audited circuits (`attestationCount() = 11`).** Eight existing X Layer circuits from other teams were audited with the differential TAP-02 auditor (on-chain `eval`/`step` vs reference, exhaustive where `nIn + nState <= 12`) and attested on-chain. Reports: `reports/registry/*.json`.
+
+| Circuit | Shape | Verdict | Live status | Finding | Attest tx |
+|---|---|---|---|---|---|
+| OnlyTestXLayer #1 `0x839b…574e` | 2→1, 4 gates | PASS 0 | CLEARED | 4/4 eval exhaustive | `0x505c87cc…2a0f` |
+| OnlyTestXLayer #4 | 0→1, 2 state (REF) | PASS 3 | CLEARED | 4/4 step exhaustive | `0x879f52b9…1842` |
+| TapeOk #3 `0xc87e…5123` | 9→5, 72 gates | PASS 0 | CLEARED | 512/512 eval exhaustive | `0xdfa2070e…5110` |
+| ICAT-Flame Chip #1 `0x244f…15c8` | 16→24, 1,143 gates | PASS 0 | CLEARED | 128/128 eval | `0xe69dc0ce…6303` |
+| OrderGuard #28 `0x57f3…a355` | 2→1, 1 LATCH | PASS 0 | CLEARED | 8/8 step exhaustive | `0x48df051a…175d` |
+| OrderGuard #22 | 24→1, 37 gates | WARN 8 | CLEARED | input pins 8-15 never reach the output | `0xadfeab88…c720` |
+| TrustEscrow #1 `0x9ba5…3660` | 10→5, 4 LATCH | WARN 8 | CLEARED | input pin 0 is dead | `0x1fd3d851…b515` |
+| PolicyRouter #4 `0x11ff…6f99` | 6→3, 13 gates | FAIL 20 | **NOT_CLEARED** | output 2 is constant 0 | `0xa36babdd…fb3a` |
+
+Total spent for v1.1: 0.002003 OKB (LATCH protocol fee 0.00066 + tapeout fee 0.0013 + about 0.00004 gas for 11 transactions).
+
+**Web app (v1.1).** A "Live on X Layer mainnet" proof bar re-verifies five facts in the browser on every load: circuitStatus of circuits 6 and 7, registry code plus Sourcify `exact_match`, guard policy binding plus Sourcify, and the guarded-execute receipt with its decoded `Decision` event. A live registry leaderboard decodes every `CircuitAttested` event from its transaction receipt and re-reads `circuitStatus`. Public RPCs cap `eth_getLogs` at 100 blocks, so the page starts from the tx index `web/attestations.json` and checks it against the on-chain `attestationCount()`. One-click `Test ALLOW (0x67)` / `Test ESCALATE (0x77)` / `Test DENY (0xe7)` run live `eval` calls, and live breaker beats (`step()`) carry the latch state.
+
+**Race fix.** During demo recording, rapid input in Agent Guard let a slow, stale on-chain response overwrite the decision for newer input: ALLOW was shown after DENY. Every async UI handler now goes through `createLatest()` (`server/src/latest.js`). It uses a monotonic request sequence plus an `AbortController` that cancels the superseded `eth_call`s at the transport, and stale responses and errors are dropped. `server/test/latest.test.js` proves that out-of-order responses are discarded. The headless-Chrome QA also fires ALLOW→ESCALATE→DENY back-to-back and asserts that the page ends on DENY.
+
 ## Architecture
 
 ```
@@ -103,10 +134,10 @@ vendor/tap-02 Official TAP-02 reference implementation and test vectors (CC0 / M
 ## Quick start
 
 ```bash
-# 1. Backend tests (45 hermetic tests, plus 2 live mainnet tests when LIVE=1)
+# 1. Backend tests (57 hermetic tests, plus 2 live mainnet tests when LIVE=1)
 cd server && node --test && LIVE=1 node --test test/live.test.js && npm run check:web
 
-# 2. Contracts (31 tests; the fork test runs against X Layer when XLAYER_FORK=1)
+# 2. Contracts (35 tests; 5 X Layer fork tests incl. the 2048-row breaker proof when XLAYER_FORK=1)
 cd ../contracts && forge test && XLAYER_FORK=1 forge test --match-contract XLayerForkTest
 
 # 3. Web UI + HTTP API
